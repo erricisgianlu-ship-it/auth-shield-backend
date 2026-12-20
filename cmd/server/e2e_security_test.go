@@ -93,6 +93,7 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/devices/dev-ok/revoke", nil)
+	req.Header.Set("Authorization", "Bearer tok-u1")
 	resp, _ = client.Do(req)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
