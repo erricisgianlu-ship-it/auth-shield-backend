@@ -141,9 +141,9 @@ func main() {
 		mux.HandleFunc("GET /v1/alerts", alerts.ListHandler(alertStore))
 	}
 
-	mux.HandleFunc("PUT /v1/vault/{user_id}/blob", vault.PutBlobHandler(vaultStore, store))
-	mux.HandleFunc("GET /v1/vault/{user_id}/blob", vault.GetBlobHandler(vaultStore, store))
-	mux.HandleFunc("DELETE /v1/vault/{user_id}/blob", vault.DeleteBlobHandler(vaultStore, store))
+	mux.HandleFunc("PUT /v1/vault/{user_id}/blob", enforceVaultOwner(vault.PutBlobHandler(vaultStore, store)))
+	mux.HandleFunc("GET /v1/vault/{user_id}/blob", enforceVaultOwner(vault.GetBlobHandler(vaultStore, store)))
+	mux.HandleFunc("DELETE /v1/vault/{user_id}/blob", enforceVaultOwner(vault.DeleteBlobHandler(vaultStore, store)))
 
 	log.Println("Server in ascolto su :8080")
 `tmux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir("web"))))
