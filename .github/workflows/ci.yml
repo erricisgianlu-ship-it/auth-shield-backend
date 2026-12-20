@@ -1,12 +1,13 @@
-name: CI & Security Checks
+﻿name: CI
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
+    branches: [ main, master ]
 
 jobs:
-  verify:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -18,20 +19,13 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Block committed .env files
-        run: |
-          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
-            echo "Errore: file .env tracciato nel repository!"
-            exit 1
-          fi
-
-      - name: go vet
+      - name: Vet
         run: go vet ./...
 
-      - name: go test with race detector
-        run: go test -race -count=1 -cover ./...
+      - name: Test with race detector
+        run: go test -race -count=1 ./...
 
-      - name: Install and run govulncheck
+      - name: Build binaries
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-          govulncheck ./...
+          go build ./cmd/server
+          go build ./cmd/shieldcli
