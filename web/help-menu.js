@@ -124,4 +124,22 @@
     }
     location.reload();
   };
+
+  // Controllo visivo lunghezza minima passphrase (min. 6 caratteri)
+  const passInput = document.getElementById("passphrase");
+  if (passInput) {
+    const warn = document.createElement("small");
+    warn.id = "as-pass-warn";
+    warn.style.cssText = "display:none;margin-top:4px;font-size:12px;color:#f59e0b;";
+    warn.textContent = "Frase segreta corta: usa almeno 6 caratteri.";
+    const anchor = passInput.closest(".secret-wrap") || passInput;
+    anchor.insertAdjacentElement("afterend", warn);
+
+    const updatePassWarn = () => {
+      const len = passInput.value.length;
+      warn.style.display = len > 0 && len < 6 ? "block" : "none";
+    };
+    passInput.addEventListener("input", updatePassWarn);
+    updatePassWarn();
+  }
 })();
