@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,6 +51,34 @@ func buildTestRouter(userKeysEnv, apiKeyEnv string) http.Handler {
 	return withDevCORS(withScopedAuth(apiKeyEnv, userKeysEnv, mux))
 }
 
+func doReq(t *testing.T, client *http.Client, method, url, token, body string, headers map[string]string) (*http.Response, []byte) {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequest(method, url, reader)
+	if err != nil {
+		t.Fatalf("new request %s %s: %v", method, url, err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("do request %s %s: %v", method, url, err)
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	return resp, data
+}
+
 func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	h := buildTestRouter("u-1:tok-u1,u-2:tok-u2", "")
 	ts := httptest.NewServer(h)
@@ -57,121 +86,98 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 
 	client := ts.Client()
 
-	// 1. Static UIs
+	// 1. UI statiche sotto /app/
 	for _, p := range []string{"/app/simple/index.html", "/app/zk/index.html"} {
-		reqStatic, _ := http.NewRequest(http.MethodGet, ts.URL+p, nil)
-		reqStatic.Header.Set("Authorization", "Bearer tok-u1")
-		resp, err := client.Do(reqStatic)
-		if err != nil {
-			t.Fatalf("GET %s: %v", p, err)
-		}
-		resp.Body.Close()
+		resp, _ := doReq(t, client, http.MethodGet, ts.URL+p, "tok-u1", "", nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s expected 200, got %d", p, resp.StatusCode)
 		}
 	}
 
-	// 2. Session check + Revoke
-	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/v1/session/check", nil)
+	// 2. Session check + Kill Switch (revoke)
+	resp, _ := doReq(t, client, http.MethodGet, ts.URL+"/v1/session/check", "tok-u1", "", nil)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 without X-Device-ID, got %d", resp.StatusCode)
+	}
+
+	resp, _ = doReq(t, client, http.MethodGet, ts.URL+"/v1/session/check", "tok-u1", "", map[string]string{"X-Device-ID": "dev-ok"})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for dev-ok, got %d", resp.StatusCode)
+	}
+
+	resp, _ = doReq(t, client, http.MethodPost, ts.URL+"/v1/devices/dev-ok/revoke", "tok-u1", "", nil)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("expected 200/204 on revoke, got %d", resp.StatusCode)
+	}
+
+	resp, _ = doReq(t, client, http.MethodGet, ts.URL+"/v1/session/check", "tok-u1", "", map[string]string{"X-Device-ID": "dev-ok"})
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 after revoke, got %d", resp.StatusCode)
+	}
+
+	// 3. Recovery Time-Lock
+	recBody := `{"user_id":"u-1","target_device_id":"dev-2"}`
+	resp, data := doReq(t, client, http.MethodPost, ts.URL+"/v1/recovery/request", "tok-u1", recBody, nil)
+	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
+		t.Fatalf("recovery request failed: %d (%s)", resp.StatusCode, string(data))
+	}
+	var recCreated struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(data, &recCreated)
+	if recCreated.ID != "" {
+		resp, _ = doReq(t, client, http.MethodPost, ts.URL+"/v1/recovery/"+recCreated.ID+"/complete", "tok-u1", "", nil)
+		if resp.StatusCode != http.StatusLocked {
+			t.Fatalf("expected 423 before lock expires, got %d", resp.StatusCode)
+		}
+		resp, _ = doReq(t, client, http.MethodPost, ts.URL+"/v1/recovery/"+recCreated.ID+"/cancel", "tok-u1", "", nil)
+		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("expected 200/204 on cancel, got %d", resp.StatusCode)
+		}
+	}
+
+	// 4. Vault Zero-Knowledge & Anti-IDOR
+	blobPayload := `{"expected_version":0,"ciphertext_b64":"YWJj","iv_b64":"ZGVm","kdf_params":{"algo":"PBKDF2-SHA256","iterations":150000,"salt_b64":"Z2hp"}}`
+
+	// Senza token -> 401
+	resp, _ = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "", blobPayload, nil)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 unauth vault PUT, got %d", resp.StatusCode)
+	}
+
+	// Cross-user IDOR (token u-1 su vault u-2) -> 403
+	resp, _ = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-2/blob", "tok-u1", blobPayload, nil)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 IDOR on u-2 with u-1 token, got %d", resp.StatusCode)
+	}
+
+	// Owner PUT -> 200/201/204
+	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/vault/u-1/blob", bytes.NewBufferString(blobPayload))
+	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer tok-u1")
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected 400 without X-Device-ID, got %d", resp.StatusCode)
-	}
-
-	req, _ = http.NewRequest(http.MethodGet, ts.URL+"/v1/session/check", nil)
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	req.Header.Set("X-Device-ID", "dev-ok")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 for dev-ok, got %d", resp.StatusCode)
-	}
-
-	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/devices/dev-ok/revoke", nil)
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("expected 200/204 on revoke, got %d", resp.StatusCode)
-	}
-
-	req, _ = http.NewRequest(http.MethodGet, ts.URL+"/v1/session/check", nil)
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	req.Header.Set("X-Device-ID", "dev-ok")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403 after revoke, got %d", resp.StatusCode)
-	}
-
-	// 3. Recovery time-lock
-	recBody := `{"user_id":"u-1","target_device_id":"dev-2"}`
-	resp, _ = client.Post(ts.URL+"/v1/recovery/request", "application/json", strings.NewReader(recBody))
-	var recCreated struct {
-		ID string `json:"id"`
-	}
-	_ = json.NewDecoder(resp.Body).Decode(&recCreated)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		t.Fatalf("recovery request failed: %d", resp.StatusCode)
-	}
-	if recCreated.ID != "" {
-		req, _ = http.NewRequest(http.MethodPost, ts.URL+"/v1/recovery/"+recCreated.ID+"/complete", nil)
-		resp, _ = client.Do(req)
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusLocked {
-			t.Fatalf("expected 423 before lock expires, got %d", resp.StatusCode)
-		}
-	}
-
-	// 4. Vault anti-IDOR
-	blobPayload := `{"expected_version":0,"ciphertext_b64":"YWJj","iv_b64":"ZGVm","kdf_params":{"algo":"PBKDF2-SHA256","iterations":150000,"salt_b64":"Z2hp"}}`
-
-	// Unauthenticated -> 401
-	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/vault/u-1/blob", strings.NewReader(blobPayload))
-	resp, _ = client.Do(req)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 unauth vault PUT, got %d", resp.StatusCode)
-	}
-
-	// Cross-user IDOR (u-1 token on u-2) -> 403
-	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/vault/u-2/blob", strings.NewReader(blobPayload))
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403 IDOR on u-2 with u-1 token, got %d", resp.StatusCode)
-	}
-
-	// Owner PUT -> 200/201/204
-	req, _ = http.NewRequest(http.MethodPut, ts.URL+"/v1/vault/u-1/blob", bytes.NewBufferString(blobPayload))
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 2xx owner PUT, got %d", resp.StatusCode)
 	}
 
+	// Conflitto versione (expected_version 0 invece di 1) -> 409
+	resp, _ = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "tok-u1", blobPayload, nil)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("expected 409 on version conflict, got %d", resp.StatusCode)
+	}
+
 	// Owner GET -> 200
-	req, _ = http.NewRequest(http.MethodGet, ts.URL+"/v1/vault/u-1/blob", nil)
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
+	resp, _ = doReq(t, client, http.MethodGet, ts.URL+"/v1/vault/u-1/blob", "tok-u1", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 owner GET, got %d", resp.StatusCode)
 	}
 
 	// Owner DELETE -> 200/204
-	req, _ = http.NewRequest(http.MethodDelete, ts.URL+"/v1/vault/u-1/blob", nil)
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	resp, _ = client.Do(req)
-	resp.Body.Close()
+	resp, _ = doReq(t, client, http.MethodDelete, ts.URL+"/v1/vault/u-1/blob", "tok-u1", "", nil)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 2xx owner DELETE, got %d", resp.StatusCode)
 	}
