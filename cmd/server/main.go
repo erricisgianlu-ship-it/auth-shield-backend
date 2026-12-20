@@ -145,13 +145,15 @@ func main() {
 	mux.HandleFunc("GET /v1/vault/{user_id}/blob", enforceVaultOwner(vault.GetBlobHandler(vaultStore, store)))
 	mux.HandleFunc("DELETE /v1/vault/{user_id}/blob", enforceVaultOwner(vault.DeleteBlobHandler(vaultStore, store)))
 
+	mux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir("web"))))
+
 	log.Println("Server in ascolto su :8080")
-`tmux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir("web"))))
-`thandler := withDevCORS(withScopedAuth(os.Getenv("SHIELD_API_KEY"), os.Getenv("SHIELD_USER_KEYS"), mux))
-`tif err := http.ListenAndServe(":8080", handler); err != nil {
+	handler := withDevCORS(withScopedAuth(os.Getenv("SHIELD_API_KEY"), os.Getenv("SHIELD_USER_KEYS"), mux))
+	if err := http.ListenAndServe(":8080", handler); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
 }
+
 func withDevCORS(next http.Handler) http.Handler {
 	allowed := map[string]bool{
 		"http://127.0.0.1:8081": true,
@@ -163,7 +165,7 @@ func withDevCORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Device-ID")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Device-ID, Authorization, X-API-Key")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -172,6 +174,7 @@ func withDevCORS(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
 func withAPIKeyAuth(apiKey string, next http.Handler) http.Handler {
 	if apiKey == "" {
 		return next
