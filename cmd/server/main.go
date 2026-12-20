@@ -146,7 +146,9 @@ func main() {
 	mux.HandleFunc("DELETE /v1/vault/{user_id}/blob", vault.DeleteBlobHandler(vaultStore, store))
 
 	log.Println("Server in ascolto su :8080")
-	if err := http.ListenAndServe(":8080", withDevCORS(withAPIKeyAuth(os.Getenv("SHIELD_API_KEY"), mux))); err != nil {
+`tmux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir("web"))))
+`thandler := withDevCORS(withScopedAuth(os.Getenv("SHIELD_API_KEY"), os.Getenv("SHIELD_USER_KEYS"), mux))
+`tif err := http.ListenAndServe(":8080", handler); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
 }

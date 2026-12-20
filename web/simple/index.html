@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AuthShield — Modalità Semplice</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232563eb'/><path fill='white' d='M32 12l18 7v14c0 12-8 21-18 25-10-4-18-13-18-25V19l18-7z'/></svg>" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>AuthShield</h1>
+      <p class="sub">Controllo semplice per proteggere account, dispositivi e note cifrate.</p>
+    </div>
+    <div class="row">
+      <a class="btn ghost" href="../zk/index.html">Modalità avanzata</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <label>Indirizzo del server</label>
+      <div class="row">
+        <input id="baseUrl" value="http://localhost:8080" />
+        <input id="apiKey" type="password" placeholder="API Key (se richiesta)" />
+        <input id="userId" value="u-1" placeholder="ID utente (es. u-1)" />
+      </div>
+      <div id="statusBanner" class="banner ok">Pronto: nessun blocco attivo rilevato.</div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Stato del dispositivo</h2>
+        <p class="hint">Controlla se questo telefono/dispositivo può accedere o bloccalo subito in caso di furto.</p>
+        <label>Nome o ID dispositivo</label>
+        <input id="deviceId" value="dev-ok" />
+        <div class="row">
+          <button id="btnCheck" class="primary">Controlla stato</button>
+          <button id="btnRevoke" class="danger">Blocca dispositivo</button>
+        </div>
+        <div id="deviceFeedback" class="box">In attesa di controllo.</div>
+      </section>
+
+      <section class="card">
+        <h2>2. Sblocco di sicurezza (Time-Lock)</h2>
+        <p class="hint">Avvia una richiesta di recupero con attesa di sicurezza per prevenire sblocchi non autorizzati.</p>
+        <label>Dispositivo da recuperare</label>
+        <input id="targetDevice" value="dev-2" />
+        <div class="row">
+          <button id="btnRecReq" class="primary">Richiedi sblocco</button>
+          <button id="btnRecStatus">Aggiorna attesa</button>
+          <button id="btnRecComplete">Completa</button>
+          <button id="btnRecCancel" class="ghost">Annulla</button>
+        </div>
+        <div id="recCountdown" class="countdown">Nessuna richiesta attiva.</div>
+        <div id="recFeedback" class="box">Pronto.</div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>3. Cassaforte privata (cifrata sul tuo dispositivo)</h2>
+      <p class="hint">La frase segreta non viene mai inviata al server. Se la dimentichi, nessuno può recuperare la nota.</p>
+      <div class="grid">
+        <div>
+          <label>Frase segreta</label>
+          <input id="passphrase" type="password" placeholder="Inserisci frase segreta" />
+        </div>
+        <div>
+          <label>Nota o testo da proteggere</label>
+          <textarea id="secretText" rows="3" placeholder="Scrivi qui una nota o un codice di emergenza..."></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <button id="btnSaveSecret" class="primary">Salva in cassaforte</button>
+        <button id="btnLoadSecret">Apri cassaforte</button>
+      </div>
+      <div id="vaultFeedback" class="box">Pronto.</div>
+    </section>
+
+    <section class="card">
+      <h2>4. Avvisi recenti</h2>
+      <p class="hint">Controlla gli avvisi di sicurezza inviati o in attesa di invio.</p>
+      <div class="row">
+        <button id="btnAlerts">Controlla avvisi</button>
+      </div>
+      <div id="alertsFeedback" class="box">Pronto.</div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
