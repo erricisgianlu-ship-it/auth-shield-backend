@@ -1,0 +1,15 @@
+# File ambiente e credenziali locali
+.env
+.env.*
+!.env.example
+
+# Binari e output build
+*.exe
+bin/
+dist/
+coverage.out
+
+# File temporanei e IDE
+*.log
+.vscode/
+.idea/
