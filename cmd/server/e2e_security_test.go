@@ -59,7 +59,9 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 
 	// 1. Static UIs
 	for _, p := range []string{"/app/simple/index.html", "/app/zk/index.html"} {
-		resp, err := client.Get(ts.URL + p)
+		reqStatic, _ := http.NewRequest(http.MethodGet, ts.URL+p, nil)
+		reqStatic.Header.Set("Authorization", "Bearer tok-u1")
+		resp, err := client.Do(reqStatic)
 		if err != nil {
 			t.Fatalf("GET %s: %v", p, err)
 		}
