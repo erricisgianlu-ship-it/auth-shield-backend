@@ -145,10 +145,15 @@ func main() {
 	mux.HandleFunc("GET /v1/vault/{user_id}/blob", enforceVaultOwner(vault.GetBlobHandler(vaultStore, store)))
 	mux.HandleFunc("DELETE /v1/vault/{user_id}/blob", enforceVaultOwner(vault.DeleteBlobHandler(vaultStore, store)))
 
-	mux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir("web"))))
+	apiMux := http.NewServeMux()
+	// Sposta qui dentro le registrazioni delle rotte /v1/... che erano su mux
+	protectedAPI := withScopedAuth(os.Getenv("SHIELD_API_KEY"), os.Getenv("SHIELD_USER_KEYS"), apiMux)
 
 	log.Println("Server in ascolto su :8080")
-	handler := withDevCORS(withScopedAuth(os.Getenv("SHIELD_API_KEY"), os.Getenv("SHIELD_USER_KEYS"), mux))
+	rootMux := http.NewServeMux()
+	rootMux.Handle("/v1/", protectedAPI)
+	rootMux.Handle("/app/", http.StripPrefix("/app/", http.FileServer(http.Dir("web"))))
+	handler := withDevCORS(rootMux)
 	if err := http.ListenAndServe(":8080", handler); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
