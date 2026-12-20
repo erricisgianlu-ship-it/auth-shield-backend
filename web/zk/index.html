@@ -20,7 +20,8 @@
         <input id="baseUrl" type="url" value="http://localhost:8080" aria-label="Backend URL" />
         <button id="pingBtn" type="button">Test Alerts</button>
       </div>
-    </header>
+      <div style="display:flex;gap:8px;align-items:center;"><a class="btn ghost" href="../simple/index.html" style="padding:8px 12px;border-radius:8px;border:1px solid #334155;color:#e2e8f0;text-decoration:none;font-size:13px;">Modalita semplice</a></div>
+</header>
 
     <section class="grid">
       <article class="card">
@@ -80,5 +81,6 @@
   </main>
   <script type="module" src="./app.js"></script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js')); }</script>
+  <script src="../mode-switch.js"></script>
 </body>
 </html>
