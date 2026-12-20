@@ -1,0 +1,15 @@
+{
+  "name": "AuthShield Console",
+  "short_name": "AuthShield",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0c1017",
+  "theme_color": "#0c1017",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141b26'/%3E%3Cpath d='M32 10l18 7v15c0 12-7.5 19.5-18 23-10.5-3.5-18-11-18-23V17l18-7z' fill='%2338bdf8'/%3E%3C/svg%3E",
+      "sizes": "64x64",
+      "type": "image/svg+xml"
+    }
+  ]
+}

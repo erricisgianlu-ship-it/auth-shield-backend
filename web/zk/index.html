@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AuthShield — Console & ZK Vault</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0c1017" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23141b26%27/%3E%3Cpath d=%27M32 10l18 7v15c0 12-7.5 19.5-18 23-10.5-3.5-18-11-18-23V17l18-7z%27 fill=%27%2338bdf8%27/%3E%3C/svg%3E" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div>
+        <h1>AuthShield Console</h1>
+        <p class="muted">Zero-Knowledge Vault (Web Crypto AES-GCM + PBKDF2) · Kill Switch · Time-Lock Recovery</p>
+      </div>
+      <div class="row">
+        <input id="baseUrl" type="url" value="http://localhost:8080" aria-label="Backend URL" />
+        <button id="pingBtn" type="button">Test Alerts</button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <h2>1. Kill Switch &amp; Sessione</h2>
+        <label>Device ID <input id="deviceId" value="dev-ok" /></label>
+        <div class="row">
+          <button id="checkBtn" type="button">Check Sessione</button>
+          <button id="revokeBtn" class="danger" type="button">Revoca Device</button>
+        </div>
+        <pre id="deviceOut" class="out">Pronto.</pre>
+      </article>
+
+      <article class="card">
+        <h2>2. Recovery Time-Lock</h2>
+        <label>User ID <input id="recUserId" value="u-1" /></label>
+        <label>Target Device ID <input id="recDeviceId" value="dev-2" /></label>
+        <div class="row">
+          <button id="recReqBtn" type="button">Richiedi</button>
+          <input id="recId" placeholder="rec-..." />
+        </div>
+        <div class="row">
+          <button id="recGetBtn" type="button">Stato</button>
+          <button id="recCancelBtn" type="button">Annulla</button>
+          <button id="recCompleteBtn" type="button">Completa</button>
+        </div>
+        <pre id="recOut" class="out">Pronto.</pre>
+      </article>
+
+      <article class="card wide">
+        <h2>3. Vault Zero-Knowledge (Locale nel Browser)</h2>
+        <div class="grid2">
+          <label>User ID <input id="vaultUserId" value="u-1" /></label>
+          <label>X-Device-ID (opzionale) <input id="vaultDeviceId" placeholder="es. dev-ok" /></label>
+          <label>Passphrase (mai inviata) <input id="passphrase" type="password" placeholder="Inserisci passphrase" /></label>
+          <label>Versione attesa (per PUT) <input id="vaultVersion" type="number" min="0" value="0" /></label>
+        </div>
+        <label>Segreto / JSON in chiaro
+          <textarea id="secretPlain" rows="3" placeholder='{"api_token":"demo","note":"solo lato client"}'></textarea>
+        </label>
+        <div class="row">
+          <button id="vaultPutBtn" type="button">Cifra &amp; Salva (PUT)</button>
+          <button id="vaultGetBtn" type="button">Scarica &amp; Decifra (GET)</button>
+          <button id="vaultDelBtn" class="danger" type="button">Elimina (DELETE)</button>
+        </div>
+        <pre id="vaultOut" class="out">Pronto.</pre>
+      </article>
+
+      <article class="card wide">
+        <h2>4. Radar Email (Outbox)</h2>
+        <div class="row">
+          <button id="alertsListBtn" type="button">Aggiorna Lista</button>
+          <button id="alertsDispatchBtn" type="button">Dispatch Ora</button>
+        </div>
+        <pre id="alertsOut" class="out">Pronto.</pre>
+      </article>
+    </section>
+  </main>
+  <script type="module" src="./app.js"></script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js')); }</script>
+</body>
+</html>
