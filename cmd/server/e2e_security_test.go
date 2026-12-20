@@ -137,7 +137,7 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	}
 
 	// 4. Vault Zero-Knowledge & Anti-IDOR
-	blobPayload := `{"expected_version":0,"ciphertext_b64":"YWJj","iv_b64":"ZGVm","kdf_params":{"algo":"PBKDF2-SHA256","iterations":150000,"salt_b64":"Z2hp"}}`
+	blobPayload := `{"expected_version":0,"ciphertext_b64":"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=","iv_b64":"AAECAwQFBgcICQoLDA0=","kdf_params":{"algo":"PBKDF2-SHA256","iterations":150000,"salt_b64":"AAECAwQFBgcICQoLDA0ODxAREhMU"}}`
 
 	// Senza token -> 401
 	resp, _ = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "", blobPayload, nil)
