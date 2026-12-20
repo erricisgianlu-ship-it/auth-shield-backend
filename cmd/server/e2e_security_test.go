@@ -73,6 +73,7 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 
 	// 2. Session check + Revoke
 	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/v1/session/check", nil)
+	req.Header.Set("Authorization", "Bearer tok-u1")
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -83,6 +84,7 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodGet, ts.URL+"/v1/session/check", nil)
+	req.Header.Set("Authorization", "Bearer tok-u1")
 	req.Header.Set("X-Device-ID", "dev-ok")
 	resp, _ = client.Do(req)
 	resp.Body.Close()
@@ -98,6 +100,7 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	}
 
 	req, _ = http.NewRequest(http.MethodGet, ts.URL+"/v1/session/check", nil)
+	req.Header.Set("Authorization", "Bearer tok-u1")
 	req.Header.Set("X-Device-ID", "dev-ok")
 	resp, _ = client.Do(req)
 	resp.Body.Close()
