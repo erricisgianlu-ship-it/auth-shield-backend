@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -137,7 +136,7 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	}
 
 	// 4. Vault Zero-Knowledge & Anti-IDOR
-	blobPayload := `{"expected_version":0,"ciphertext_b64":"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=","iv_b64":"AAECAwQFBgcICQoLDA0=","kdf_params":{"algo":"PBKDF2-SHA256","iterations":150000,"salt_b64":"AAECAwQFBgcICQoLDA0ODxAREhMU"}}`
+	blobPayload := `{"ciphertext_b64":"YWJj","nonce_b64":"bm9u","kdf_salt_b64":"c2FsdA==","kdf_params_json":"{}"}`
 
 	// Senza token -> 401
 	resp, _ = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "", blobPayload, nil)
@@ -152,22 +151,16 @@ func TestE2E_FlowsAndAntiIDOR(t *testing.T) {
 	}
 
 	// Owner PUT -> 200/201/204
-	req, _ := http.NewRequest(http.MethodPut, ts.URL+"/v1/vault/u-1/blob", bytes.NewBufferString(blobPayload))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer tok-u1")
-	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
+	resp, data = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "tok-u1", blobPayload, nil)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("expected 2xx owner PUT, got %d", resp.StatusCode)
+		t.Fatalf("expected 2xx owner PUT, got %d (%s)", resp.StatusCode, string(data))
 	}
 
-	// Conflitto versione (expected_version 0 invece di 1) -> 409
-	resp, _ = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "tok-u1", blobPayload, nil)
+	// Conflitto versione (version: 99) -> 409
+	conflictPayload := `{"ciphertext_b64":"YWJj","nonce_b64":"bm9u","kdf_salt_b64":"c2FsdA==","kdf_params_json":"{}","version":99}`
+	resp, data = doReq(t, client, http.MethodPut, ts.URL+"/v1/vault/u-1/blob", "tok-u1", conflictPayload, nil)
 	if resp.StatusCode != http.StatusConflict {
-		t.Fatalf("expected 409 on version conflict, got %d", resp.StatusCode)
+		t.Fatalf("expected 409 on version conflict, got %d (%s)", resp.StatusCode, string(data))
 	}
 
 	// Owner GET -> 200
